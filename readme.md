@@ -200,8 +200,6 @@ matplotlib>=3.7.0
 scikit-learn>=1.3.0
 ```
 
-The exact dependency versions used for the final experiment should be recorded in the repository before submission.
-
 ---
 
 ## 5. Reproduction
