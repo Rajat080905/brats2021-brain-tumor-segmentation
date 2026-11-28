@@ -2,7 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-file_path = Path("Training_Results/training_history.csv")
+file_path = Path("../Training_Results/training_history.csv")
 
 df = pd.read_csv(file_path)
 
@@ -37,7 +37,7 @@ plt.xlabel("Epoch")
 plt.ylabel("Training Loss")
 plt.title("Training Loss")
 plt.grid()
-plt.savefig("Training_Results/training_loss.png", dpi=200)
+plt.savefig("../Training_Results/training_loss.png", dpi=200)
 plt.show()
 
 # Validation Dice graph
@@ -47,5 +47,5 @@ plt.xlabel("Epoch")
 plt.ylabel("Validation Dice")
 plt.title("Validation Dice")
 plt.grid()
-plt.savefig("Training_Results/validation_dice.png", dpi=200)
+plt.savefig("../Training_Results/validation_dice.png", dpi=200)
 plt.show()
