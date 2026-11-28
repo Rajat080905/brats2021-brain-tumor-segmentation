@@ -2,7 +2,7 @@
 
 **Course:** CS-UCS532 — Computer Vision  
 **Problem:** P29 — Brain Tumour Segmentation on Multi-Modal MRI with Predictive Entropy Analysis  
-**Student:** Rajat Virdi  
+**Student:** Rajat
 **Roll Number:** 1024170143
 
 ---
