@@ -1,0 +1,183 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{url}
+\usepackage{hyperref}
+
+\title{Brain Tumour Segmentation on Multi-Modal MRI with Voxel-Wise Predictive Uncertainty Analysis}
+
+\author{
+Rajat Virdi (Roll No. 1024170143)\\
+Computer Science and Engineering, Thapar Institute of Engineering \& Technology\\
+\small Course: CS-UCS532 (Computer Vision) --- Project P29
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Automatic segmentation of brain tumours from multi-modal magnetic resonance imaging (MRI) supports clinical assessment, while voxel-level predictive uncertainty can help identify regions associated with segmentation errors. Using a subset of 49 patients from the BraTS 2021 dataset (fixed 35/7/7 split with seed 42), we train a MONAI 3D U-Net across four MRI modalities (FLAIR, T1, T1ce, T2) on $96 \times 96 \times 96$ tumour-biased patches and evaluate segmentation and normalized softmax predictive entropy on held-out volumes. Early stopping halted training after 22 epochs, and the best validation checkpoint at epoch 14 achieved a macro-average Dice of 0.724514 across Whole Tumour (WT, 0.715593), Tumour Core (TC, 0.760944), and Enhancing Tumour (ET, 0.697007). Evaluated on seven held-out test patients using the frozen epoch-14 checkpoint, the model achieved mean Dice scores of 0.919464 (WT), 0.855233 (TC), 0.786929 (ET), and 0.853875 macro-average, with a Tumour ROI error-detection AUROC of 0.822535 and top-10\% error capture of 0.297198. Failure analysis shows that predictive entropy highlights boundary errors on \texttt{BraTS2021\_01026}, but exhibits lower mean entropy on incorrect than correct ground-truth tumour voxels on \texttt{BraTS2021\_01035}, demonstrating that single-pass softmax entropy is not uniformly reliable across all patients.
+\end{abstract}
+
+\section{Introduction}
+Brain tumours such as gliomas present heterogeneous intensity profiles, infiltrative margins, and variable sub-region structures across multi-parametric MRI sequences. Manual 3D delineation across slices is time-consuming and subject to inter-observer variability, making automated volumetric segmentation valuable for clinical workflows.
+
+Even when segmentation models achieve strong overlap overall, errors on subtle or atypical tumour sub-regions can be consequential. Quantifying voxel-wise predictive uncertainty provides a way to inspect where predictions are ambiguous. In this solo course project (CS-UCS532, Project P29), we examine how accurately a 3D U-Net segments Whole Tumour (WT), Tumour Core (TC), and Enhancing Tumour (ET) on BraTS 2021 MRI, and to what extent voxel-wise predictive entropy ranks segmentation errors within the full volume and the Tumour ROI.
+
+\section{Related Work}
+\paragraph{3D U-Net and Medical Segmentation.}
+Volumetric convolutional networks such as 3D U-Net~\cite{cciccek20163d} and self-configuring segmentation frameworks such as nnU-Net~\cite{isensee2021nnu} established strong baselines for 3D biomedical image segmentation, including brain tumour delineation~\cite{isensee2020nnunet}. Toolkits such as MONAI provide standardized 3D data pipelines, sliding-window inference, and compound segmentation losses~\cite{cardoso2022monai}.
+
+\paragraph{BraTS Benchmarks.}
+The Multimodal Brain Tumor Segmentation (BraTS) benchmarks provide co-registered multi-modal brain MRI volumes with expert sub-region annotations covering peritumoral edema, necrotic/non-enhancing tumour core, and enhancing tumour~\cite{menze2014brats,bakas2017advancing,baid2021brats}.
+
+\paragraph{Uncertainty and Error Detection.}
+Voxel-wise uncertainty estimation in medical image segmentation has been investigated to detect segmentation errors and out-of-distribution cases~\cite{jungo2019assessing,mehrtash2020confidence}. Single-pass softmax entropy quantifies class-probability dispersion directly from network outputs, while sampling-based or ensemble methods have also been studied for uncertainty estimation and calibration~\cite{jungo2019assessing,mehrtash2020confidence}.
+
+\section{Methodology}
+\subsection{Dataset, Audit, and Split}
+We used the BraTS 2021 dataset (referenced via the BraTS-2021 repository and RSNA-ASNR-MICCAI BraTS 2021 benchmark)~\cite{baid2021brats}. Out of 50 initial patient folders, \texttt{BraTS2021\_01017} was excluded due to a missing \texttt{\_flair.nii.gz} file, leaving 49 patients. All 49 retained cases passed audit checks for required files, matching $(240, 240, 155)$ volume shape, matching spatial affine matrices, and valid original labels $\{0, 1, 2, 4\}$. With fixed seed 42, the 49 patients were divided into 35 training, 7 validation, and 7 held-out test cases.
+
+\subsection{Preprocessing}
+For each patient, four MRI modalities were stacked in channel order \texttt{[FLAIR, T1, T1ce, T2]} as \texttt{float32} arrays of shape $(4, 240, 240, 155)$. Each modality was normalized independently using Z-score normalization computed over non-zero voxels while preserving zero-valued background voxels. Original segmentation labels $\{0, 1, 2, 4\}$ were remapped to $\{0, 1, 2, 3\}$ (\texttt{uint8}: 0 background, 1 NCR/NET, 2 edema, 3 enhancing tumour), and affine matrices were retained in compressed \texttt{.npz} files without altering raw MRI files.
+
+\subsection{3D U-Net Architecture and Training}
+We trained a MONAI \texttt{UNet} (\texttt{spatial\_dims=3}, \texttt{in\_channels=4}, \texttt{out\_channels=4}, channels $(16, 32, 64, 128, 256)$, strides $(2, 2, 2, 2)$, \texttt{num\_res\_units=2}; 4,811,129 trainable parameters). Training used $96 \times 96 \times 96$ patches at 8 patches per patient per epoch (280 patches/epoch) with 0.75 probability of centering a patch on a tumour voxel, batch size 1, Adam optimizer ($\text{lr} = 10^{-4}$), \texttt{DiceCELoss}, and mixed precision (\texttt{float16}) on an NVIDIA GeForce RTX 3050 Laptop GPU (6 GB VRAM) with an Intel Core i5-12450HX CPU under Windows.
+
+\subsection{Sliding-Window Inference, Dice, and Entropy}
+Full-volume validation and test predictions used MONAI's \texttt{sliding\_window\_inference} with ROI size $(96, 96, 96)$, batch size 1, and overlap 0.5. Dice scores were evaluated for Whole Tumour (WT: labels $\{1, 2, 3\}$), Tumour Core (TC: labels $\{1, 3\}$), and Enhancing Tumour (ET: label $\{3\}$), with macro-average Dice defined as the mean of WT, TC, and ET Dice.
+
+For a voxel with 4-class softmax probabilities $p_c$, normalized predictive entropy is:
+\begin{equation}
+H = -\frac{1}{\ln 4}\sum_{c=0}^{3} p_c \ln(p_c + \epsilon), \quad \epsilon = 10^{-8}.
+\end{equation}
+Errors were defined as $\text{Prediction} \neq \text{Ground Truth}$, and the Tumour ROI was defined as $(\text{Ground Truth} > 0) \lor (\text{Prediction} > 0)$. We computed error-detection AUROC and top-10\% error capture (share of errors in the highest-entropy 10\% of voxels). \emph{Implemented vs. proposed scope:} Only single-pass predictive entropy, error-detection AUROC, and top-10\% error capture were implemented; MC Dropout, Deep Ensembles, HD95, filtered Dice, and ECE were not implemented.
+
+\section{Experiments and Results}
+\subsection{Training and Checkpoint Selection}
+Training ran for 22 epochs (1,999.65 s total; ~90.89 s/epoch mean) before early stopping (patience 8, max epochs 30). While training loss decreased steadily (reaching 0.273418 at epoch 22), validation macro-average Dice peaked at epoch 14 (0.724514: WT 0.715593, TC 0.760944, ET 0.697007) and fluctuated afterward. Epoch 14 was selected as the best checkpoint and frozen for held-out test evaluation.
+
+\begin{table}[t]
+\centering
+\caption{Held-out test results across 7 patients (frozen epoch-14 checkpoint).}
+\label{tab:test_agg}
+\begin{tabular}{lrr}
+\toprule
+Metric & Mean & Std Dev \\
+\midrule
+WT Dice & 0.919464 & 0.017798 \\
+TC Dice & 0.855233 & 0.128235 \\
+ET Dice & 0.786929 & 0.127735 \\
+Mean Dice & 0.853875 & 0.086797 \\
+Full-volume AUROC & 0.979125 & 0.018899 \\
+Full-volume top-10\% capture & 0.968827 & 0.032841 \\
+Tumour ROI AUROC & 0.822535 & 0.098369 \\
+Tumour ROI top-10\% capture & 0.297198 & 0.113947 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Per-patient test Dice scores across the 7 held-out patients.}
+\label{tab:per_patient}
+\begin{tabular}{lrrrr}
+\toprule
+Patient & WT Dice & TC Dice & ET Dice & Mean Dice \\
+\midrule
+01022 & 0.945657 & 0.922565 & 0.895760 & 0.921327 \\
+01037 & 0.918147 & 0.876158 & 0.768278 & 0.854194 \\
+01043 & 0.929289 & 0.953069 & 0.870261 & 0.917540 \\
+01051 & 0.919373 & 0.579050 & 0.522505 & 0.673643 \\
+01055 & 0.928516 & 0.943742 & 0.873764 & 0.915340 \\
+01058 & 0.903999 & 0.858278 & 0.814384 & 0.858887 \\
+01071 & 0.891265 & 0.853767 & 0.763550 & 0.836194 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Validation, Test, and Uncertainty Evaluation}
+Against the proposal's validation targets ($\text{WT Dice} \ge 0.85$, $\text{TC Dice} \ge 0.75$), the epoch-14 validation checkpoint achieved TC Dice 0.760944 (met) and WT Dice 0.715593 (not met). Held-out test results are reported in Tables~\ref{tab:test_agg} and~\ref{tab:per_patient}.
+
+On the 7 validation patients, full-volume AUROC was $0.976678 \pm 0.014768$ and top-10\% error capture was $0.966100 \pm 0.022293$, whereas Tumour ROI AUROC was $0.719992 \pm 0.249848$ and top-10\% error capture was $0.228919 \pm 0.151170$. On the 7 test patients, Tumour ROI AUROC was $0.822535 \pm 0.098369$ and top-10\% error capture was $0.297198 \pm 0.113947$ (exceeding a ~10\% random baseline, while reflecting error-ranking ability rather than probability calibration). Full-volume metrics are higher largely due to background dominance in $(240, 240, 155)$ volumes.
+
+\section{Failure Analysis}
+\paragraph{Validation Case \texttt{BraTS2021\_01026}.}
+This case showed strong segmentation (WT Dice 0.9469, TC Dice 0.9191, ET Dice 0.8014) across 186,129 ground-truth tumour voxels (161,855 correct; 24,274 incorrect). Incorrect ground-truth tumour voxels had mean entropy 0.356781 (median 0.374627, std 0.233389) versus 0.098342 (median 0.023370, std 0.155495) for correct tumour voxels ($\approx 3.63\times$ higher mean entropy), largely along boundary/ambiguous regions.
+
+\paragraph{Validation Case \texttt{BraTS2021\_01035}.}
+This case had WT Dice 0.0172, TC Dice 0.4752, and ET Dice 0.4733 over 3,745 ground-truth tumour voxels (668 correct; 3,077 incorrect). Correct tumour voxels had higher mean entropy (0.499743, median 0.513813, std 0.204427) than incorrect tumour voxels (0.184582, median 0.052259, std 0.240191), indicating confident errors on misclassified voxels. Its ground-truth tumour volume was smaller than \texttt{01026}, which is noted as an observation rather than proof of causality.
+
+\paragraph{Held-Out Test Case \texttt{01051}.}
+Patient \texttt{01051} achieved WT Dice 0.919373 but dropped to TC Dice 0.579050 and ET Dice 0.522505 (mean Dice 0.673643), showing strong whole-tumour coverage alongside weaker internal sub-region delineation.
+
+\section{Changes from Original Proposal}
+Deviations from the original proposal were: (1) 49 patients instead of 60 after excluding \texttt{BraTS2021\_01017} from 50 folders; (2) fixed 35/7/7 split instead of 5-fold cross-validation; (3) MONAI 3D U-Net instead of SegResNet; (4) ET Dice included alongside WT and TC; and (5) single-pass predictive entropy with AUROC and top-10\% capture instead of MC Dropout, Deep Ensembles, HD95, filtered Dice, or ECE.
+
+\section{Limitations}
+Key limitations include: (1) small dataset (49 patients) and single fixed split; (2) 6 GB laptop GPU memory requiring $96^3$ patch training and compact channel sizes; (3) single trained checkpoint with no ensemble or multi-run variance; (4) no MC Dropout, Deep Ensemble, HD95, or full calibration (ECE) metrics; (5) substantial patient-to-patient variation in Tumour ROI uncertainty metrics and confident errors on \texttt{01035}; and (6) lack of clinical validation.
+
+\section{Conclusion}
+Using a frozen epoch-14 MONAI 3D U-Net trained on 35 BraTS 2021 patients, held-out test segmentation reached mean WT Dice 0.919464, TC Dice 0.855233, ET Dice 0.786929, and macro-average Dice 0.853875, with Tumour ROI error-detection AUROC 0.822535 and top-10\% error capture 0.297198. However, \texttt{01035} and test case \texttt{01051} highlight that single-pass softmax entropy can miss confident errors and varies across patients.
+
+\section*{Contribution Statement}
+Rajat Virdi (1024170143) completed all project tasks solo, including dataset auditing and preprocessing, data loading and patch sampling, 3D U-Net training and checkpoint selection, held-out test evaluation, predictive entropy and failure analysis, repository organization, report writing, and presentation preparation.
+
+\section*{AI Declaration}
+AI assistance was used for code drafting, debugging, visualization code, and report/presentation formatting under student supervision. All scripts, runs, metrics, tables, and claims were verified against actual project outputs.
+
+\begin{thebibliography}{9}
+\bibitem{cciccek20163d}
+\"O. \"Ci\c{c}ek, A. Abdulkadir, S. S. Lienkamp, T. Brox, and O. Ronneberger,
+``3D U-Net: Learning dense volumetric segmentation from sparse annotation,''
+in \emph{MICCAI}, 2016, pp. 424--432.
+
+\bibitem{isensee2021nnu}
+F. Isensee, P. F. Jaeger, S. A. A. Kohl, J. Petersen, and K. H. Maier-Hein,
+``nnU-Net: A self-configuring method for deep learning-based biomedical image segmentation,''
+\emph{Nature Methods}, vol. 18, no. 2, pp. 203--211, 2021.
+
+\bibitem{isensee2020nnunet}
+F. Isensee, P. F. Jaeger, P. M. Full, P. Vollmuth, and K. H. Maier-Hein,
+``nnU-Net for Brain Tumor Segmentation,''
+in \emph{BrainLes / MICCAI}, 2020, pp. 118--132.
+
+\bibitem{cardoso2022monai}
+M. J. Cardoso et al.,
+``MONAI: An open-source framework for deep learning in healthcare,''
+\emph{arXiv preprint arXiv:2211.02701}, 2022.
+
+\bibitem{menze2014brats}
+B. H. Menze et al.,
+``The Multimodal Brain Tumor Image Segmentation Benchmark (BRATS),''
+\emph{IEEE Trans. Med. Imag.}, vol. 34, no. 10, pp. 1993--2024, 2015.
+
+\bibitem{bakas2017advancing}
+S. Bakas et al.,
+``Advancing The Cancer Genome Atlas glioma MRI collections with expert segmentation labels and radiomic features,''
+\emph{Scientific Data}, vol. 4, p. 170117, 2017.
+
+\bibitem{baid2021brats}
+U. Baid et al.,
+``The RSNA-ASNR-MICCAI BraTS 2021 Benchmark on Brain Tumor Segmentation and Radiogenomic Classification,''
+\emph{arXiv preprint arXiv:2107.02314}, 2021.
+
+\bibitem{jungo2019assessing}
+A. Jungo and M. Reyes,
+``Assessing reliability and challenges of uncertainty estimations for medical image segmentation,''
+in \emph{MICCAI}, 2019, pp. 48--56.
+
+\bibitem{mehrtash2020confidence}
+A. Mehrtash et al.,
+``Confidence calibration and predictive uncertainty estimation for deep medical image segmentation,''
+\emph{IEEE Trans. Med. Imag.}, vol. 39, no. 12, pp. 3868--3878, 2020.
+\end{thebibliography}
+
+\end{document}

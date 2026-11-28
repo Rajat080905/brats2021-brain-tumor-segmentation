@@ -1,0 +1,28 @@
+# Python & environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+brain_seg_env/
+.pytest_cache/
+
+# Raw dataset, processed NPZ volumes, and large checkpoints (>100MB limit)
+Dataset/
+Processed_BraTS/
+Training_Results/
+*.nii
+*.nii.gz
+*.npz
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.onnx
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp

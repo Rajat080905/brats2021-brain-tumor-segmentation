@@ -1,0 +1,28 @@
+# ==========================================
+# CS-UCS532 — P29 Brain Tumour Segmentation
+# ==========================================
+
+# Deep Learning Framework
+torch
+torchvision
+
+# Medical Image Deep Learning
+monai==1.3.0
+
+# Numerical Computing and Data Handling
+numpy==1.26.4
+pandas==2.2.1
+scipy
+scikit-learn==1.4.2
+
+# Medical Image Processing
+nibabel==5.2.1
+
+# Visualization
+matplotlib==3.8.3
+
+# Progress Monitoring
+tqdm==4.66.2
+
+# Utilities
+psutil
