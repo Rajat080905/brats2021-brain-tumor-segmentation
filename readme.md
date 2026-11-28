@@ -422,3 +422,68 @@ AI assistance is declared in accordance with the course submission requirements.
 GitHub repository:
 
 https://github.com/Rajat080905/brats2021-brain-tumor-segmentation
+
+---
+
+## 13. Modality Ablation Study
+
+Two additional 3D U-Net models were independently trained to investigate the contribution of individual MRI modalities.
+
+Unlike inference-time modality masking, these experiments retrained the models from scratch with reduced input channels.
+
+### Configurations
+
+| Configuration | Input modalities | Input channels |
+|---|---|---:|
+| Baseline | FLAIR, T1, T1ce, T2 | 4 |
+| No-T1 | FLAIR, T1ce, T2 | 3 |
+| No-FLAIR | T1, T1ce, T2 | 3 |
+
+Both ablation models used the same training and validation patient split and the same general training configuration as the baseline.
+
+### Validation results
+
+| Configuration | WT Dice | TC Dice | ET Dice | Mean Dice |
+|---|---:|---:|---:|---:|
+| Baseline | 0.715593 | 0.760944 | 0.697007 | 0.724514 |
+| No-T1 | 0.751728 | 0.723486 | 0.701086 | 0.725433 |
+| No-FLAIR | 0.681569 | 0.723413 | 0.680995 | 0.695326 |
+
+The No-T1 configuration achieved a marginally higher mean Dice than the baseline, while the No-FLAIR configuration achieved a lower mean Dice. The results suggest that modality contributions may vary across tumour regions.
+
+These findings are preliminary. Each configuration represents one training run evaluated on seven validation patients; therefore, the results should not be interpreted as statistically conclusive evidence of modality importance.
+
+### Reproducing the ablation experiments
+
+The scripts are:
+
+- `src/train_ablation.py` — trains the No-T1 configuration.
+- `src/train_ablation_no_flair.py` — trains the No-FLAIR configuration.
+
+From the repository directory, run:
+
+```bash
+python src/train_ablation.py
+python src/train_ablation_no_flair.py
+
+**After running it, don't proceed yet.** Just send me the output of:
+
+```bash
+tail -75 readme.md
+The scripts expect the prepared dataset in the parent project directory:
+
+Parent project directory/
+├── Processed_BraTS/
+│   ├── patients/
+│   └── dataset_splits.csv
+└── brats2021-brain-tumor-segmentation/
+
+Training histories and checkpoints are saved in separate experiment directories in the parent project directory.
+
+### Ablation result files
+
+- results/ablation/modality_ablation_results.csv
+- results/ablation/no_t1_training_history.csv
+- results/ablation/no_flair_training_history.csv
+
+Large checkpoints and MRI dataset files are excluded from GitHub and must be obtained or generated separately.

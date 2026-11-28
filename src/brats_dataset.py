@@ -30,12 +30,20 @@ class BraTSDataset(Dataset):
         self,
         split="train",
         patches_per_patient=10,
-        patch_size=96
+        patch_size=96,
+        modality_indices=(0, 1, 2, 3)
     ):
 
         self.split = split
         self.patch_size = patch_size
         self.patches_per_patient = patches_per_patient
+        self.modality_indices = list(modality_indices)
+
+        if not self.modality_indices:
+            raise ValueError("At least one MRI modality must be selected")
+
+        if any(i not in [0, 1, 2, 3] for i in self.modality_indices):
+            raise ValueError("Invalid MRI modality index")
 
         # Read patient split information
         split_df = pd.read_csv(SPLIT_FILE)
@@ -82,6 +90,7 @@ class BraTSDataset(Dataset):
         with np.load(file_path) as data:
 
             image = data["image"].astype(np.float32)
+            image = image[self.modality_indices, ...]
             label = data["label"].astype(np.uint8)
 
         # ==================================

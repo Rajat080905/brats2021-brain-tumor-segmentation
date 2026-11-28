@@ -1,0 +1,4 @@
+configuration,modalities,best_epoch,WT_Dice,TC_Dice,ET_Dice,Mean_Dice
+All modalities (Baseline),"FLAIR,T1,T1ce,T2",14,0.715593,0.760944,0.697007,0.724514
+Without T1,"FLAIR,T1ce,T2",27,0.751728,0.723486,0.701086,0.725433
+Without FLAIR,"T1,T1ce,T2",16,0.681569,0.723413,0.680995,0.695326
