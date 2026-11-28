@@ -72,14 +72,14 @@ Training ran for 22 epochs (1,999.65 s total; ~90.89 s/epoch mean) before early 
 \toprule
 Metric & Mean & Std Dev \\
 \midrule
-WT Dice & 0.919464 & 0.017798 \\
-TC Dice & 0.855233 & 0.128235 \\
-ET Dice & 0.786929 & 0.127735 \\
-Mean Dice & 0.853875 & 0.086797 \\
-Full-volume AUROC & 0.979125 & 0.018899 \\
-Full-volume top-10\% capture & 0.968827 & 0.032841 \\
-Tumour ROI AUROC & 0.822535 & 0.098369 \\
-Tumour ROI top-10\% capture & 0.297198 & 0.113947 \\
+WT Dice & 0.919478 & 0.017796 \\
+TC Dice & 0.855243 & 0.128227 \\
+ET Dice & 0.786926 & 0.127781 \\
+Mean Dice & 0.853882 & 0.086816 \\
+Full-volume AUROC & 0.979122 & 0.018909 \\
+Full-volume top-10\% capture & 0.968822 & 0.032835 \\
+Tumour ROI AUROC & 0.822521 & 0.098353 \\
+Tumour ROI top-10\% capture & 0.297182 & 0.113936 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -106,7 +106,27 @@ Patient & WT Dice & TC Dice & ET Dice & Mean Dice \\
 \subsection{Validation, Test, and Uncertainty Evaluation}
 Against the proposal's validation targets ($\text{WT Dice} \ge 0.85$, $\text{TC Dice} \ge 0.75$), the epoch-14 validation checkpoint achieved TC Dice 0.760944 (met) and WT Dice 0.715593 (not met). Held-out test results are reported in Tables~\ref{tab:test_agg} and~\ref{tab:per_patient}.
 
-On the 7 validation patients, full-volume AUROC was $0.976678 \pm 0.014768$ and top-10\% error capture was $0.966100 \pm 0.022293$, whereas Tumour ROI AUROC was $0.719992 \pm 0.249848$ and top-10\% error capture was $0.228919 \pm 0.151170$. On the 7 test patients, Tumour ROI AUROC was $0.822535 \pm 0.098369$ and top-10\% error capture was $0.297198 \pm 0.113947$ (exceeding a ~10\% random baseline, while reflecting error-ranking ability rather than probability calibration). Full-volume metrics are higher largely due to background dominance in $(240, 240, 155)$ volumes.
+On the 7 validation patients, full-volume AUROC was $0.976674 \pm 0.014772$ and top-10\% error capture was $0.966111 \pm 0.022293$, whereas Tumour ROI AUROC was $0.719968 \pm 0.249836$ and top-10\% error capture was $0.228909 \pm 0.151144$. On the 7 test patients, Tumour ROI AUROC was $0.822521 \pm 0.098353$ and top-10\% error capture was $0.297182 \pm 0.113936$ (exceeding a ~10\% random baseline, while reflecting error-ranking ability rather than probability calibration). Full-volume metrics are higher largely due to background dominance in $(240, 240, 155)$ volumes.
+
+\subsection{Modality Ablation Study}
+To investigate the contribution of MRI modalities, we independently retrained two additional 3D U-Net models from scratch using three input modalities. The baseline used all four modalities (FLAIR, T1, T1ce, T2); the No-T1 model used FLAIR, T1ce, and T2; and the No-FLAIR model used T1, T1ce, and T2. Both ablation models used the same 35/7 training-validation split and the same general training configuration as the baseline. These experiments therefore assess retrained reduced-input models rather than masking modalities at inference time.
+
+\begin{table}[t]
+\centering
+\caption{Modality ablation results on the 7-patient validation set. Best validation checkpoints are reported.}
+\label{tab:modality_ablation}
+\begin{tabular}{lrrrrr}
+\toprule
+Configuration & Best Epoch & WT Dice & TC Dice & ET Dice & Mean Dice \\
+\midrule
+All modalities (baseline) & 14 & 0.715593 & 0.760944 & 0.697007 & 0.724514 \\
+Without T1 & 27 & 0.751728 & 0.723486 & 0.701086 & 0.725433 \\
+Without FLAIR & 16 & 0.681569 & 0.723413 & 0.680995 & 0.695326 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The corresponding macro-average Dice scores were 0.724514 for the baseline, 0.725433 without T1, and 0.695326 without FLAIR. Removing T1 produced a marginal increase of 0.000919 in macro-average Dice, but reduced TC Dice by 0.037458. Removing FLAIR reduced macro-average Dice by 0.029188 relative to the baseline. These results suggest that the effect of removing a modality differs across tumour regions. However, the small differences should not be overinterpreted: each configuration was trained once and evaluated on only seven validation patients. The results are preliminary and do not establish statistical significance or universal modality importance.
 
 \section{Failure Analysis}
 \paragraph{Validation Case \texttt{BraTS2021\_01026}.}
@@ -119,13 +139,13 @@ This case had WT Dice 0.0172, TC Dice 0.4752, and ET Dice 0.4733 over 3,745 grou
 Patient \texttt{01051} achieved WT Dice 0.919373 but dropped to TC Dice 0.579050 and ET Dice 0.522505 (mean Dice 0.673643), showing strong whole-tumour coverage alongside weaker internal sub-region delineation.
 
 \section{Changes from Original Proposal}
-Deviations from the original proposal were: (1) 49 patients instead of 60 after excluding \texttt{BraTS2021\_01017} from 50 folders; (2) fixed 35/7/7 split instead of 5-fold cross-validation; (3) MONAI 3D U-Net instead of SegResNet; (4) ET Dice included alongside WT and TC; and (5) single-pass predictive entropy with AUROC and top-10\% capture instead of MC Dropout, Deep Ensembles, HD95, filtered Dice, or ECE.
+Deviations from the original proposal were: (1) 49 patients instead of 60 after excluding \texttt{BraTS2021\_01017} from 50 folders; (2) fixed 35/7/7 split instead of 5-fold cross-validation; (3) MONAI 3D U-Net instead of SegResNet; (4) ET Dice included alongside WT and TC; (5) single-pass predictive entropy with AUROC and top-10\% capture instead of MC Dropout, Deep Ensembles, HD95, filtered Dice, or ECE; and (6) two additional retrained modality-ablation configurations were conducted as supplementary validation experiments.
 
 \section{Limitations}
-Key limitations include: (1) small dataset (49 patients) and single fixed split; (2) 6 GB laptop GPU memory requiring $96^3$ patch training and compact channel sizes; (3) single trained checkpoint with no ensemble or multi-run variance; (4) no MC Dropout, Deep Ensemble, HD95, or full calibration (ECE) metrics; (5) substantial patient-to-patient variation in Tumour ROI uncertainty metrics and confident errors on \texttt{01035}; and (6) lack of clinical validation.
+Key limitations include: (1) small dataset (49 patients) and single fixed split; (2) 6 GB laptop GPU memory requiring $96^3$ patch training and compact channel sizes; (3) only one training run per model configuration, so multi-run variance and statistical significance were not assessed; (4) no MC Dropout, Deep Ensemble, HD95, or full calibration (ECE) metrics; (5) substantial patient-to-patient variation in Tumour ROI uncertainty metrics and confident errors on \texttt{01035}; (6) modality ablations were limited to two reduced-input configurations and seven validation patients; and (7) lack of clinical validation.
 
 \section{Conclusion}
-Using a frozen epoch-14 MONAI 3D U-Net trained on 35 BraTS 2021 patients, held-out test segmentation reached mean WT Dice 0.919464, TC Dice 0.855233, ET Dice 0.786929, and macro-average Dice 0.853875, with Tumour ROI error-detection AUROC 0.822535 and top-10\% error capture 0.297198. However, \texttt{01035} and test case \texttt{01051} highlight that single-pass softmax entropy can miss confident errors and varies across patients.
+Using a frozen epoch-14 MONAI 3D U-Net trained on 35 BraTS 2021 patients, held-out test segmentation reached mean WT Dice 0.919478, TC Dice 0.855243, ET Dice 0.786926, and macro-average Dice 0.853882. Tumour ROI error-detection AUROC was 0.822521 and top-10\% error capture was 0.297182. Supplementary modality ablations showed that removing T1 produced a marginal change in macro-average validation Dice, whereas removing FLAIR reduced it; these single-run results on seven validation patients remain preliminary. The validation WT target was not met, and \texttt{01035} and test case \texttt{01051} highlight that single-pass softmax entropy can miss confident errors and varies across patients.
 
 \section*{Contribution Statement}
 Rajat Virdi (1024170143) completed all project tasks solo, including dataset auditing and preprocessing, data loading and patch sampling, 3D U-Net training and checkpoint selection, held-out test evaluation, predictive entropy and failure analysis, repository organization, report writing, and presentation preparation.
