@@ -2,7 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-file_path = Path("Training_Results/training_history.csv")
+file_path = Path("../Training_Results/training_history.csv")
 
 df = pd.read_csv(file_path)
 
