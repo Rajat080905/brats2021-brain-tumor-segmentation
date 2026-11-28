@@ -1,0 +1,3 @@
+patient_id,correct_tumour_voxels,incorrect_tumour_voxels,correct_mean_entropy,incorrect_mean_entropy,correct_median_entropy,incorrect_median_entropy,correct_std_entropy,incorrect_std_entropy,roi_correct_mean_entropy,roi_incorrect_mean_entropy
+BraTS2021_01026,161855,24274,0.09834195,0.35678092,0.023370236,0.37462658,0.15549487,0.2333891,0.09834195,0.36767536
+BraTS2021_01035,668,3077,0.49974343,0.18458174,0.5138126,0.052258816,0.20442651,0.24019055,0.49974343,0.2438083
