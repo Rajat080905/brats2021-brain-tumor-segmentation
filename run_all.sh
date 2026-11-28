@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 
 set -Eeuo pipefail
-
+# Resolve project and data directories
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(dirname "$REPO_DIR")"
+cd "$REPO_DIR"
 # ============================================================
 # CS-UCS532 P29 — Reproducibility and Evaluation Pipeline
 # ============================================================
@@ -93,7 +96,7 @@ for file in "${REQUIRED_FILES[@]}"; do
     echo "FOUND: $file"
 done
 
-if [ ! -d "Processed_BraTS/patients" ]; then
+if [ ! -d "$PROJECT_DIR/Processed_BraTS/patients" ] || [ ! -f "$PROJECT_DIR/Processed_BraTS/dataset_splits.csv" ]; then
     echo "ERROR: Processed_BraTS/patients directory is missing."
     exit 1
 fi
@@ -128,7 +131,7 @@ mkdir -p results/figures
 
 cp Training_Results/training_history.csv results/
 
-if [ -f "Training_Results/training_loss.png" ]; then
+if [ ! -f "$PROJECT_DIR/Training_Results/checkpoints/best_model.pth" ]; then
     cp Training_Results/training_loss.png results/figures/
 fi
 
